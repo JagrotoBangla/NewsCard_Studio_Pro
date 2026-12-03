@@ -457,34 +457,37 @@ async function importNews() {
 }
 
 // ==========================================
-// PNG EXPORT
-// Mobile preview scaling will not affect PNG
-// Portrait: 1080 × 1350 (if card is 540 × 675)
+// PNG EXPORT - FIXED PORTRAIT VERSION
+// Exact output: 1080 × 1350 pixels
+// Mobile zoom will not affect downloaded PNG
 // ==========================================
-
 
 async function exportCard() {
   if (!window.html2canvas || !card) {
-    alert("ফটোকার্ড ডাউনলোড করা যাচ্ছে না।");
+    alert("ফটোকার্ড ডাউনলোড লাইব্রেরি পাওয়া যায়নি।");
     return;
   }
 
-  const oldZoom = card.style.getPropertyValue("zoom");
-  const oldZoomPriority = card.style.getPropertyPriority("zoom");
-  const oldTransform = card.style.getPropertyValue("transform");
-  const oldTransformPriority = card.style.getPropertyPriority("transform");
-  const oldWidth = card.style.getPropertyValue("width");
-  const oldWidthPriority = card.style.getPropertyPriority("width");
-  const oldHeight = card.style.getPropertyValue("height");
-  const oldHeightPriority = card.style.getPropertyPriority("height");
+  const originalStyles = {
+    zoom: card.style.getPropertyValue("zoom"),
+    zoomPriority: card.style.getPropertyPriority("zoom"),
+    transform: card.style.getPropertyValue("transform"),
+    transformPriority: card.style.getPropertyPriority("transform"),
+    width: card.style.getPropertyValue("width"),
+    widthPriority: card.style.getPropertyPriority("width"),
+    height: card.style.getPropertyValue("height"),
+    heightPriority: card.style.getPropertyPriority("height")
+  };
 
   try {
-    setStatus("PNG তৈরি হচ্ছে...");
+    setStatus("১০৮০ × ১৩৫০ PNG তৈরি হচ্ছে...");
 
+    // ছবি লোড নিশ্চিত করা
     if (S.photo && img) {
       await waitForImage(img);
     }
 
+    // লোগো লোড নিশ্চিত করা
     const logoImage = $("logoSlot")
       ? $("logoSlot").querySelector("img")
       : null;
@@ -493,34 +496,11 @@ async function exportCard() {
       await waitForImage(logoImage);
     }
 
-    await new Promise(resolve => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(resolve);
-      });
-    });
-
-    // নির্ধারিত আউটপুট মাপ
-    const dimensions = {
-      portrait: { width: 1080, height: 1350 },
-      landscape: { width: 1280, height: 720 },
-      square: { width: 1080, height: 1080 }
-    };
-
-    const output = dimensions[S.size] || dimensions.portrait;
-
-    // CSS layout-এর মূল অনুপাত
-    const originalWidth = card.offsetWidth;
-    const originalHeight = card.offsetHeight;
-
-    if (!originalWidth || !originalHeight) {
-      throw new Error("কার্ডের মাপ পাওয়া যায়নি।");
-    }
-
-    // মোবাইল zoom বন্ধ করে মূল কার্ডের অনুপাত বজায় রাখা
+    // মোবাইল zoom সাময়িক বন্ধ
     card.style.setProperty("zoom", "1", "important");
     card.style.setProperty("transform", "none", "important");
-    card.style.setProperty("width", originalWidth + "px", "important");
-    card.style.setProperty("height", originalHeight + "px", "important");
+    card.style.setProperty("width", "540px", "important");
+    card.style.setProperty("height", "675px", "important");
 
     await new Promise(resolve => {
       requestAnimationFrame(() => {
@@ -528,39 +508,48 @@ async function exportCard() {
       });
     });
 
+    // মূল 540 × 675 কার্ড ক্যাপচার
     const canvas = await html2canvas(card, {
-      scale: 1,
-      width: originalWidth,
-      height: originalHeight,
-      windowWidth: originalWidth,
-      windowHeight: originalHeight,
+      scale: 2,
+      width: 540,
+      height: 675,
+
+      // Desktop viewport ব্যবহার করে mobile media query এড়ানো
+      windowWidth: 1200,
+      windowHeight: 1500,
+
       backgroundColor: null,
       useCORS: true,
       allowTaint: false,
       imageTimeout: 30000,
-      logging: false
+      logging: false,
+
+      onclone: function (doc) {
+        const clonedCard = doc.getElementById("card");
+
+        if (clonedCard) {
+          clonedCard.style.setProperty("zoom", "1", "important");
+          clonedCard.style.setProperty("transform", "none", "important");
+          clonedCard.style.setProperty("width", "540px", "important");
+          clonedCard.style.setProperty("height", "675px", "important");
+          clonedCard.style.setProperty("min-width", "540px", "important");
+          clonedCard.style.setProperty("max-width", "540px", "important");
+          clonedCard.style.setProperty("min-height", "675px", "important");
+          clonedCard.style.setProperty("max-height", "675px", "important");
+        }
+      }
     });
 
-    // নির্দিষ্ট মাপে রেন্ডার
-    const finalCanvas = document.createElement("canvas");
-    finalCanvas.width = output.width;
-    finalCanvas.height = output.height;
+    // নিশ্চিত করা যে ক্যাপচার সঠিক হয়েছে
+    if (canvas.width !== 1080 || canvas.height !== 1350) {
+      throw new Error(
+        "ভুল PNG মাপ পাওয়া গেছে: " +
+        canvas.width + " × " + canvas.height
+      );
+    }
 
-    const context = finalCanvas.getContext("2d");
-
-    context.drawImage(
-      canvas,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
-      0,
-      0,
-      output.width,
-      output.height
-    );
-
-    finalCanvas.toBlob(blob => {
+    // PNG ডাউনলোড
+    canvas.toBlob(blob => {
       if (!blob) {
         setStatus("ডাউনলোড সমস্যা");
         alert("PNG তৈরি করা যায়নি।");
@@ -571,7 +560,7 @@ async function exportCard() {
       const link = document.createElement("a");
 
       link.href = url;
-      link.download = "news-card-" + S.size + ".png";
+      link.download = "news-card-1080x1350.png";
 
       document.body.appendChild(link);
       link.click();
@@ -579,17 +568,19 @@ async function exportCard() {
 
       setTimeout(() => URL.revokeObjectURL(url), 2000);
 
-      setStatus("PNG ডাউনলোড সম্পন্ন");
+      setStatus("১০৮০ × ১৩৫০ PNG ডাউনলোড সম্পন্ন");
 
     }, "image/png");
 
   } catch (error) {
     console.error("Export error:", error);
+
     setStatus("ডাউনলোড সমস্যা");
-    alert("ফটোকার্ড ডাউনলোড করা যায়নি: " + error.message);
+    alert("ডাউনলোড করা যায়নি: " + error.message);
 
   } finally {
-    function restoreStyle(property, oldValue, priority) {
+    // আগের মোবাইল প্রিভিউ ফিরিয়ে আনা
+    function restore(property, oldValue, priority) {
       if (oldValue) {
         card.style.setProperty(property, oldValue, priority);
       } else {
@@ -597,10 +588,10 @@ async function exportCard() {
       }
     }
 
-    restoreStyle("zoom", oldZoom, oldZoomPriority);
-    restoreStyle("transform", oldTransform, oldTransformPriority);
-    restoreStyle("width", oldWidth, oldWidthPriority);
-    restoreStyle("height", oldHeight, oldHeightPriority);
+    restore("zoom", originalStyles.zoom, originalStyles.zoomPriority);
+    restore("transform", originalStyles.transform, originalStyles.transformPriority);
+    restore("width", originalStyles.width, originalStyles.widthPriority);
+    restore("height", originalStyles.height, originalStyles.heightPriority);
   }
 }
 
