@@ -8,7 +8,60 @@ document.querySelectorAll("[data-template]").forEach(b=>b.onclick=()=>{document.
 document.querySelectorAll("[data-size]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-size]").forEach(x=>x.classList.remove("active"));b.classList.add("active");S.size=b.dataset.size;update()});
 document.querySelectorAll("[data-fit]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-fit]").forEach(x=>x.classList.remove("active"));b.classList.add("active");S.fit=b.dataset.fit;update()});
 $("primary").oninput=()=>{document.documentElement.style.setProperty("--accent",$("primary").value)};$("secondary").oninput=()=>update();
-function exportCard(){if(!window.html2canvas){alert("Export লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।");return}html2canvas(card,{scale:2,backgroundColor:null,useCORS:true,allowTaint:false,width:540,height:card.offsetHeight}).then(c=>{const a=document.createElement("a");a.download="news-card-"+S.size+".png";a.href=c.toDataURL("image/png");a.click()}).catch(()=>alert("PNG তৈরি হয়নি। URL-এর ছবি CORS বাধা দিতে পারে; ডিভাইস থেকে ছবি আপলোড করুন।"))}
+
+async function exportCard(){
+  if(!window.html2canvas){
+    alert("Export লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।");
+    return;
+  }
+
+  const photo = $("pvPhoto");
+
+  try {
+    if(photo && photo.style.display !== "none" && photo.src){
+      if(!photo.complete){
+        await new Promise((resolve,reject)=>{
+          photo.onload = resolve;
+          photo.onerror = () => reject(new Error("ছবি লোড হয়নি"));
+        });
+      }
+
+      if(photo.decode){
+        await photo.decode();
+      }
+
+      if(!photo.naturalWidth){
+        throw new Error("মূল ছবি পাওয়া যায়নি");
+      }
+    }
+
+    await new Promise(resolve =>
+      requestAnimationFrame(() =>
+        requestAnimationFrame(resolve)
+      )
+    );
+
+    const c = await html2canvas(card,{
+      scale:2,
+      backgroundColor:null,
+      useCORS:true,
+      allowTaint:false,
+      imageTimeout:20000,
+      width:540,
+      height:card.offsetHeight
+    });
+
+    const a=document.createElement("a");
+    a.download="news-card-"+S.size+".png";
+    a.href=c.toDataURL("image/png");
+    a.click();
+
+  }catch(e){
+    console.error(e);
+    alert("ছবি লোড বা ডাউনলোড হয়নি। প্রয়োজনে ছবিটি ডিভাইস থেকে আপলোড করুন।");
+  }
+}
+
 $("download").onclick=exportCard;$("downloadTop").onclick=exportCard;$("reset").onclick=()=>{if(confirm("সব পরিবর্তন রিসেট করবেন?"))location.reload()};
 function renderBrands(){const el=$("brandList");el.innerHTML="";S.brands.forEach((b,i)=>{const row=document.createElement("div");row.className="brand-row";row.innerHTML="";const name=document.createElement("span");name.textContent=b.name;const use=document.createElement("button");use.textContent="ব্যবহার";use.onclick=()=>{$("brandName").value=b.name;S.logo=b.logo;update()};const del=document.createElement("button");del.textContent="×";del.onclick=()=>{S.brands.splice(i,1);localStorage.setItem("ncs_brands",JSON.stringify(S.brands));renderBrands()};row.append(name,use,del);el.append(row)})}
 $("saveBrand").onclick=()=>{const name=$("brandSave").value.trim()||$("brandName").value.trim();if(!name)return alert("ব্র্যান্ডের নাম লিখুন");S.brands.push({name,logo:S.logo});try{localStorage.setItem("ncs_brands",JSON.stringify(S.brands))}catch(e){}renderBrands();$("brandSave").value=""};try{S.brands=JSON.parse(localStorage.getItem("ncs_brands")||"[]")}catch{}renderBrands();
