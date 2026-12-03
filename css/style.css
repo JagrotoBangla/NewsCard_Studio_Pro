@@ -67,3 +67,29 @@
     zoom: 0.98;
   }
 }
+
+
+/* =====================================
+   PHOTO WIDTH FIX
+   Keep main photo full width in preview
+   and downloaded PNG
+===================================== */
+
+.card .photoarea {
+  width: 540px;
+  min-width: 540px;
+  max-width: 540px;
+  overflow: hidden;
+  position: relative;
+}
+
+.card .photoarea img#pvPhoto {
+  display: block;
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center center;
+  box-sizing: border-box;
+}
