@@ -458,6 +458,8 @@ async function importNews() {
 
 // ==========================================
 // PNG EXPORT
+// Mobile preview scaling will not affect PNG
+// Portrait: 1080 × 1350 (if card is 540 × 675)
 // ==========================================
 
 async function exportCard() {
@@ -466,19 +468,31 @@ async function exportCard() {
     return;
   }
 
+  if (!card) {
+    alert("ফটোকার্ড পাওয়া যায়নি।");
+    return;
+  }
+
+  // আগের inline style সংরক্ষণ
+  const oldZoom = card.style.getPropertyValue("zoom");
+  const oldZoomPriority = card.style.getPropertyPriority("zoom");
+
+  const oldTransform = card.style.getPropertyValue("transform");
+  const oldTransformPriority = card.style.getPropertyPriority("transform");
+
   try {
     setStatus("PNG তৈরি হচ্ছে...");
 
-    // প্রধান ছবি
-    if (S.photo) {
+    // প্রধান ছবি লোড হওয়া নিশ্চিত করা
+    if (S.photo && img) {
       await waitForImage(img);
 
       if (!img.naturalWidth) {
-        throw new Error("প্রধান ছবি পাওয়া যায়নি");
+        throw new Error("প্রধান ছবি পাওয়া যায়নি।");
       }
     }
 
-    // লোগো
+    // লোগো লোড হওয়া নিশ্চিত করা
     const logoImage = $("logoSlot")
       ? $("logoSlot").querySelector("img")
       : null;
@@ -487,38 +501,98 @@ async function exportCard() {
       await waitForImage(logoImage);
     }
 
-    // DOM আপডেট
-    await new Promise(resolve =>
-      requestAnimationFrame(() =>
-        requestAnimationFrame(resolve)
-      )
-    );
+    // মোবাইলের zoom সাময়িকভাবে বন্ধ
+    card.style.setProperty("zoom", "1", "important");
+    card.style.setProperty("transform", "none", "important");
 
+    // DOM আপডেট হওয়ার জন্য অপেক্ষা
+    await new Promise(resolve => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(resolve);
+      });
+    });
+
+    // মূল কার্ডের আসল মাপ
+    const width = card.offsetWidth;
+    const height = card.offsetHeight;
+
+    if (!width || !height) {
+      throw new Error("ফটোকার্ডের সঠিক মাপ পাওয়া যায়নি।");
+    }
+
+    // কার্ডের আসল মাপ ধরে PNG তৈরি
     const canvas = await html2canvas(card, {
       scale: 2,
+
+      width: width,
+      height: height,
+
+      windowWidth: Math.max(window.innerWidth, width),
+      windowHeight: Math.max(window.innerHeight, height),
+
       backgroundColor: null,
       useCORS: true,
       allowTaint: false,
       imageTimeout: 30000,
       logging: false,
-      width: card.offsetWidth,
-      height: card.offsetHeight
+
+      // Clone-এর মধ্যেও মোবাইল zoom বন্ধ রাখা
+      onclone: function (clonedDocument) {
+        const clonedCard = clonedDocument.getElementById("card");
+
+        if (clonedCard) {
+          clonedCard.style.setProperty(
+            "zoom",
+            "1",
+            "important"
+          );
+
+          clonedCard.style.setProperty(
+            "transform",
+            "none",
+            "important"
+          );
+
+          clonedCard.style.setProperty(
+            "width",
+            width + "px",
+            "important"
+          );
+
+          clonedCard.style.setProperty(
+            "height",
+            height + "px",
+            "important"
+          );
+        }
+      }
     });
 
-    const imageData = canvas.toDataURL("image/png");
+    // PNG ডাউনলোড
+    canvas.toBlob(blob => {
+      if (!blob) {
+        setStatus("ডাউনলোড সমস্যা");
+        alert("PNG তৈরি করা যায়নি।");
+        return;
+      }
 
-    const link = document.createElement("a");
+      const imageURL = URL.createObjectURL(blob);
+      const link = document.createElement("a");
 
-    link.download =
-      "news-card-" + S.size + ".png";
+      link.download = "news-card-" + S.size + ".png";
+      link.href = imageURL;
 
-    link.href = imageData;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
 
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+      setTimeout(() => {
+        URL.revokeObjectURL(imageURL);
+      }, 2000);
 
-    setStatus("PNG ডাউনলোড সম্পন্ন");
+      setStatus("PNG ডাউনলোড সম্পন্ন");
+
+    }, "image/png");
 
   } catch (error) {
     console.error("Export error:", error);
@@ -529,8 +603,31 @@ async function exportCard() {
       "ফটোকার্ড ডাউনলোড করা যায়নি: " +
       error.message
     );
+
+  } finally {
+    // আগের মোবাইল প্রিভিউ সেটিংস ফিরিয়ে আনা
+    if (oldZoom) {
+      card.style.setProperty(
+        "zoom",
+        oldZoom,
+        oldZoomPriority
+      );
+    } else {
+      card.style.removeProperty("zoom");
+    }
+
+    if (oldTransform) {
+      card.style.setProperty(
+        "transform",
+        oldTransform,
+        oldTransformPriority
+      );
+    } else {
+      card.style.removeProperty("transform");
+    }
   }
 }
+
 
 // ==========================================
 // BRAND MANAGER
