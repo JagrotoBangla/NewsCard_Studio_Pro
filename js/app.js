@@ -1,77 +1,345 @@
-const $=id=>document.getElementById(id),S={template:"editorial",size:"portrait",fit:"cover",photo:null,logo:null,brands:[]};const card=$("card"),img=$("pvPhoto");
-function update(){const val=(id,fallback="")=>$(id).value||fallback;$("pvHeadline").textContent=val("headline","এখানে আপনার নিউজের আকর্ষণীয় শিরোনাম দেখা যাবে");$("pvBrand").textContent=val("brandName","আপনার সংবাদমাধ্যম");$("pvFooterBrand").textContent=val("brandName","আপনার সংবাদমাধ্যম");$("pvCategory").textContent=val("category","সর্বশেষ সংবাদ");$("pvDate").textContent=val("date");$("pvSite").textContent=val("site","NEWS · MEDIA");$("pvFooter").textContent=val("footer","সত্যের সন্ধানে, মানুষের পাশে");$("pvSummary").textContent=val("summary");$("pvSummary").style.display=$("showSummary").checked&&val("summary")?"block":"none";$("pvDate").style.display=$("showDate").checked?"":"none";$("logoSlot").style.display=$("showLogo").checked?"flex":"none";card.className="card "+S.template;$("pvHeadline").style.fontSize=$("font").value+"px";$("zoomVal").value=$("zoom").value+"%";$("posVal").value=$("pos").value+"%";$("fontVal").value=$("font").value+"px";if(S.photo){
-if(/^https?:\/\//i.test(S.photo)){
-img.crossOrigin="anonymous";
-}else{
-img.removeAttribute("crossorigin");
-}
-img.src=S.photo;img.style.display="block";$("emptyPhoto").style.display="none";img.style.objectFit=S.fit;img.style.objectPosition="center "+$("pos").value+"%";img.style.transform="scale("+$("zoom").value/100+")"}else{img.style.display="none";$("emptyPhoto").style.display="flex"}$("logoSlot").innerHTML=S.logo?'<img alt="logo" src="'+S.logo+'">':'<b class="placeholder">LOGO</b>';if(S.size==="square"){card.style.height="540px";document.querySelector(".photoarea").style.height="270px";$("pvHeadline").style.fontSize=Math.min(+$("font").value,52)+"px"}else{card.style.height="675px";document.querySelector(".photoarea").style.height=S.template==="breaking"?"320px":S.template==="minimal"?"365px":"345px"}}
-function readFile(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})}
-$("photo").onchange=async e=>{if(e.target.files[0]){S.photo=await readFile(e.target.files[0]);$("photoUrl").value="";update()}};$("logo").onchange=async e=>{if(e.target.files[0]){S.logo=await readFile(e.target.files[0]);update()}};$("photoUrl").onchange=()=>{if($("photoUrl").value.trim()){S.photo=$("photoUrl").value.trim();update()}};
-["headline","category","date","summary","brandName","footer","site","font","zoom","pos","showDate","showSummary","showLogo"].forEach(id=>$(id).addEventListener("input",update));
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab,.pane").forEach(x=>x.classList.remove("active"));b.classList.add("active");$(b.dataset.tab).classList.add("active")});
-document.querySelectorAll("[data-template]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-template]").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");S.template=b.dataset.template;update()});
-document.querySelectorAll("[data-size]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-size]").forEach(x=>x.classList.remove("active"));b.classList.add("active");S.size=b.dataset.size;update()});
-document.querySelectorAll("[data-fit]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-fit]").forEach(x=>x.classList.remove("active"));b.classList.add("active");S.fit=b.dataset.fit;update()});
-$("primary").oninput=()=>{document.documentElement.style.setProperty("--accent",$("primary").value)};$("secondary").oninput=()=>update();
 
-async function exportCard(){
-  if(!window.html2canvas){
-    alert("Export লাইব্রেরি লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।");
+const $ = id => document.getElementById(id);
+
+const S = {
+  template: "editorial",
+  size: "portrait",
+  fit: "cover",
+  photo: null,
+  logo: null,
+  brands: []
+};
+
+const card = $("card");
+const img = $("pvPhoto");
+
+function update() {
+  if (!card || !img) return;
+
+  // মূল ছবি দেখানো
+  if (S.photo) {
+    if (/^https?:\/\//i.test(S.photo)) {
+      img.crossOrigin = "anonymous";
+    } else {
+      img.removeAttribute("crossorigin");
+    }
+
+    // একই ছবি বারবার রিলোড হওয়া বন্ধ
+    if (img.getAttribute("src") !== S.photo) {
+      img.src = S.photo;
+    }
+
+    img.style.display = "block";
+    $("emptyPhoto").style.display = "none";
+    img.style.objectFit = S.fit;
+    img.style.objectPosition =
+      "center " + $("pos").value + "%";
+    img.style.transform =
+      "scale(" + $("zoom").value / 100 + ")";
+  } else {
+    img.style.display = "none";
+    $("emptyPhoto").style.display = "flex";
+  }
+
+  // লোগো
+  const logo = $("pvLogo");
+
+  if (logo) {
+    if (S.logo) {
+      if (logo.getAttribute("src") !== S.logo) {
+        logo.src = S.logo;
+      }
+      logo.style.display = "block";
+    } else {
+      logo.style.display = "none";
+    }
+  }
+
+  // শিরোনাম
+  const headline = $("headline");
+  const pvHeadline = $("pvHeadline");
+
+  if (headline && pvHeadline) {
+    pvHeadline.textContent = headline.value;
+  }
+
+  // অন্যান্য টেক্সট
+  const subtitle = $("subtitle");
+  const pvSubtitle = $("pvSubtitle");
+
+  if (subtitle && pvSubtitle) {
+    pvSubtitle.textContent = subtitle.value;
+  }
+
+  const location = $("location");
+  const pvLocation = $("pvLocation");
+
+  if (location && pvLocation) {
+    pvLocation.textContent = location.value;
+  }
+
+  // তারিখ
+  const date = $("date");
+  const pvDate = $("pvDate");
+
+  if (date && pvDate) {
+    pvDate.textContent = date.value;
+  }
+
+  // টেমপ্লেট
+  card.dataset.template = S.template;
+  card.dataset.size = S.size;
+}
+
+// ফাইলকে Data URL-এ রূপান্তর
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () =>
+      reject(new Error("ফাইল পড়া যায়নি"));
+
+    reader.readAsDataURL(file);
+  });
+}
+
+// ছবি লোড হওয়ার জন্য অপেক্ষা
+function waitForImage(image) {
+  return new Promise((resolve, reject) => {
+    if (image.complete && image.naturalWidth > 0) {
+      resolve();
+      return;
+    }
+
+    image.onload = () => resolve();
+    image.onerror = () =>
+      reject(new Error("ছবি লোড হয়নি"));
+  });
+}
+
+// ছবি আপলোড
+async function handlePhotoUpload(file) {
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("অনুগ্রহ করে একটি ছবি নির্বাচন করুন।");
     return;
   }
 
-  const photo = $("pvPhoto");
+  try {
+    S.photo = await readFile(file);
+    update();
+  } catch (error) {
+    alert("ছবি আপলোড করা যায়নি।");
+  }
+}
+
+// লোগো আপলোড
+async function handleLogoUpload(file) {
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    alert("অনুগ্রহ করে একটি ছবি নির্বাচন করুন।");
+    return;
+  }
 
   try {
-    if(photo && photo.style.display !== "none" && photo.src){
-      if(!photo.complete){
-        await new Promise((resolve,reject)=>{
-          photo.onload = resolve;
-          photo.onerror = () => reject(new Error("ছবি লোড হয়নি"));
-        });
-      }
+    S.logo = await readFile(file);
+    update();
+  } catch (error) {
+    alert("লোগো আপলোড করা যায়নি।");
+  }
+}
 
-      if(photo.decode){
-        await photo.decode();
-      }
+// নিউজ ফটোকার্ড ডাউনলোড
+async function exportCard() {
+  if (!window.html2canvas) {
+    alert("ফটোকার্ড ডাউনলোড লাইব্রেরি পাওয়া যায়নি।");
+    return;
+  }
 
-      if(!photo.naturalWidth){
+  try {
+    // মূল ছবি লোড হয়েছে কি না পরীক্ষা
+    if (S.photo) {
+      await waitForImage(img);
+
+      if (!img.naturalWidth) {
         throw new Error("মূল ছবি পাওয়া যায়নি");
       }
     }
 
+    // লোগো লোড হওয়ার অপেক্ষা
+    const logo = $("pvLogo");
+
+    if (
+      logo &&
+      logo.style.display !== "none" &&
+      logo.src
+    ) {
+      await waitForImage(logo);
+    }
+
+    // DOM আপডেট সম্পন্ন হওয়ার অপেক্ষা
     await new Promise(resolve =>
       requestAnimationFrame(() =>
         requestAnimationFrame(resolve)
       )
     );
 
-    const c = await html2canvas(card,{
-      scale:2,
-      backgroundColor:null,
-      useCORS:true,
-      allowTaint:false,
-      imageTimeout:20000,
-      width:540,
-      height:card.offsetHeight
+    const canvas = await html2canvas(card, {
+      scale: 2,
+      backgroundColor: null,
+      useCORS: true,
+      allowTaint: false,
+      imageTimeout: 30000,
+      logging: false,
+      width: 540,
+      height: card.offsetHeight
     });
 
-    const a=document.createElement("a");
-    a.download="news-card-"+S.size+".png";
-    a.href=c.toDataURL("image/png");
-    a.click();
+    const imageData = canvas.toDataURL("image/png");
 
-  }catch(e){
-    console.error(e);
-    alert("ছবি লোড বা ডাউনলোড হয়নি। প্রয়োজনে ছবিটি ডিভাইস থেকে আপলোড করুন।");
+    const link = document.createElement("a");
+    link.download = "news-card-" + S.size + ".png";
+    link.href = imageData;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+  } catch (error) {
+    console.error("Export error:", error);
+
+    alert(
+      "ফটোকার্ড ডাউনলোড করা যায়নি। " +
+      "ছবিটি আবার আপলোড করে চেষ্টা করুন।"
+    );
   }
 }
 
-$("download").onclick=exportCard;$("downloadTop").onclick=exportCard;$("reset").onclick=()=>{if(confirm("সব পরিবর্তন রিসেট করবেন?"))location.reload()};
-function renderBrands(){const el=$("brandList");el.innerHTML="";S.brands.forEach((b,i)=>{const row=document.createElement("div");row.className="brand-row";row.innerHTML="";const name=document.createElement("span");name.textContent=b.name;const use=document.createElement("button");use.textContent="ব্যবহার";use.onclick=()=>{$("brandName").value=b.name;S.logo=b.logo;update()};const del=document.createElement("button");del.textContent="×";del.onclick=()=>{S.brands.splice(i,1);localStorage.setItem("ncs_brands",JSON.stringify(S.brands));renderBrands()};row.append(name,use,del);el.append(row)})}
-$("saveBrand").onclick=()=>{const name=$("brandSave").value.trim()||$("brandName").value.trim();if(!name)return alert("ব্র্যান্ডের নাম লিখুন");S.brands.push({name,logo:S.logo});try{localStorage.setItem("ncs_brands",JSON.stringify(S.brands))}catch(e){}renderBrands();$("brandSave").value=""};try{S.brands=JSON.parse(localStorage.getItem("ncs_brands")||"[]")}catch{}renderBrands();
-$("import").onclick=async()=>{const u=$("url").value.trim();if(!u)return alert("নিউজ লিংক দিন");let endpoint=localStorage.getItem("ncs_worker")||prompt("Cloudflare Worker URL দিন। Worker ছাড়া স্বয়ংক্রিয় URL import কাজ করবে না:");if(!endpoint)return;localStorage.setItem("ncs_worker",endpoint);try{const r=await fetch(endpoint.replace(/\/$/,"")+"/?url="+encodeURIComponent(u));const d=await r.json();if(!r.ok||d.error)throw Error(d.error||"তথ্য পাওয়া যায়নি");$("headline").value=d.title||"";if(d.image){
-  S.photo=endpoint.replace(/\/$/,"")+"/image?url="+encodeURIComponent(d.image);
-  $("photoUrl").value="";
-}update();alert("তথ্য পাওয়া গেছে—প্রকাশের আগে যাচাই করুন।")}catch(e){alert("তথ্য আনা যায়নি: "+e.message)}};update();
+// নিউজ লিংক থেকে তথ্য ও ছবি সংগ্রহ
+async function importNews() {
+  const newsURL = $("url").value.trim();
+
+  if (!newsURL) {
+    alert("নিউজ লিংক দিন");
+    return;
+  }
+
+  let endpoint =
+    localStorage.getItem("ncs_worker") ||
+    prompt(
+      "Cloudflare Worker URL দিন:",
+      "https://news-card-importer.ameliaruby493.workers.dev"
+    );
+
+  if (!endpoint) return;
+
+  endpoint = endpoint.replace(/\/+$/, "");
+
+  localStorage.setItem("ncs_worker", endpoint);
+
+  try {
+    const response = await fetch(
+      endpoint + "/?url=" + encodeURIComponent(newsURL)
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || data.error) {
+      throw new Error(
+        data.error || "নিউজের তথ্য পাওয়া যায়নি"
+      );
+    }
+
+    // শিরোনাম বসানো
+    $("headline").value = data.title || "";
+
+    // মূল ছবি Worker থেকে এনে Data URL করা
+    if (data.image) {
+      const proxyURL =
+        endpoint +
+        "/image?url=" +
+        encodeURIComponent(data.image);
+
+      const imageResponse = await fetch(proxyURL);
+
+      if (!imageResponse.ok) {
+        throw new Error("Worker থেকে ছবি পাওয়া যায়নি");
+      }
+
+      const imageBlob = await imageResponse.blob();
+
+      if (!imageBlob.type.startsWith("image/")) {
+        throw new Error("সঠিক ছবির ফাইল পাওয়া যায়নি");
+      }
+
+      S.photo = await readFile(imageBlob);
+
+      if ($("photoUrl")) {
+        $("photoUrl").value = "";
+      }
+    } else {
+      throw new Error("নিউজের মূল ছবি পাওয়া যায়নি");
+    }
+
+    update();
+
+    // ছবি লোড নিশ্চিত করা
+    await waitForImage(img);
+
+    alert("নিউজের শিরোনাম ও মূল ছবি পাওয়া গেছে।");
+
+  } catch (error) {
+    console.error("Import error:", error);
+
+    alert(
+      "তথ্য বা ছবি আনা যায়নি: " + error.message
+    );
+  }
+}
+
+// ছবি আপলোড বাটন
+if ($("photoFile")) {
+  $("photoFile").addEventListener("change", event => {
+    handlePhotoUpload(event.target.files[0]);
+  });
+}
+
+// লোগো আপলোড বাটন
+if ($("logoFile")) {
+  $("logoFile").addEventListener("change", event => {
+    handleLogoUpload(event.target.files[0]);
+  });
+}
+
+// নিউজ ইমপোর্ট বাটন
+if ($("import")) {
+  $("import").addEventListener("click", importNews);
+}
+
+// ডাউনলোড বাটন
+if ($("download")) {
+  $("download").addEventListener("click", exportCard);
+}
+
+// ইনপুট পরিবর্তন হলে প্রিভিউ আপডেট
+[
+  "headline",
+  "subtitle",
+  "location",
+  "date",
+  "pos",
+  "zoom"
+].forEach(id => {
+  const element = $(id);
+
+  if (element) {
+    element.addEventListener("input", update);
+    element.addEventListener("change", update);
+  }
+});
+
+// প্রাথমিক প্রিভিউ
+update();
